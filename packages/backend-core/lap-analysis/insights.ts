@@ -19,7 +19,7 @@ type GeneratedRacingLineReference = Extract<RacingLineReference, { source: "gene
  * Persisted static-insight contract. Bump whenever detector output changes.
  * Rows written by older versions are recomputed lazily or by the backfill route.
  */
-export const STATIC_LAP_ANALYSIS_VERSION = 20;
+export const STATIC_LAP_ANALYSIS_VERSION = 21;
 
 /** Games whose bundled track edges are verified to share telemetry coordinates. */
 const TRACK_BOUNDARY_GAMES: Partial<Record<GameId, true>> = { "acc": true, "ac-evo": true, "fm-2023": true };

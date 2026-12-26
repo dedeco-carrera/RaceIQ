@@ -449,10 +449,11 @@ capturePrefixes = [];
       }
       const frameTimeMs = Buffer.isBuffer(sourceFrame) ? undefined : sourceFrame.frameTimeMs;
       const frame = Buffer.isBuffer(sourceFrame) ? sourceFrame : sourceFrame.frame;
+      const gt7Clock = gameId === "gt7" ? frameTimeMs : undefined;
       if (inParserContext) {
         const packet = lastOwnedPacket
-          ? serverGame.tryParseLapIndex(frame, state)
-          : (serverGame.tryParse(frame, state), null);
+          ? serverGame.tryParseLapIndex(frame, state, gt7Clock)
+          : (serverGame.tryParse(frame, state, gt7Clock), null);
         pipeline.recordSessionContextFrame(frame, false, frameTimeMs);
         // Trailing context can complete detection, but is persisted outside the owned window.
         if (lastOwnedPacket && packet &&
@@ -476,7 +477,7 @@ capturePrefixes = [];
       }
       pipeline.captureParserSource({ gameId, sequence: sourceSequence++, frame, locator: null, deferCapture: capturePrefixes.length > 0,
         ...(frameTimeMs === undefined ? {} : { timestampMs: frameTimeMs }) });
-      const packet = serverGame.tryParseLapIndex(frame, state);
+      const packet = serverGame.tryParseLapIndex(frame, state, gt7Clock);
       if (!packet) {
         if (completeLapStart) pipeline.recordSessionContextFrame(frame, true, frameTimeMs);
         return false;

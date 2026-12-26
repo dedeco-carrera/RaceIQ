@@ -4,6 +4,17 @@ import type { LapInsight } from "./types";
 
 /** Prepare recorded frames for analysis without changing the original lap. */
 export function processLap(telemetry: TelemetryPacket[], gameId: GameId): { packets: TelemetryPacket[]; sourceIndices?: number[] } {
+  if (gameId === "gt7") {
+    if (!telemetry.some(packet => packet.gt7?.paused)) return { packets: telemetry };
+    const packets: TelemetryPacket[] = [];
+    const sourceIndices: number[] = [];
+    for (let i = 0; i < telemetry.length; i++) {
+      if (telemetry[i]!.gt7?.paused) continue;
+      packets.push(telemetry[i]!);
+      sourceIndices.push(i);
+    }
+    return { packets, sourceIndices };
+  }
   if (gameId !== "f1-2025" && gameId !== "acc" && gameId !== "ac-evo") return { packets: telemetry };
   const sameTick = gameId === "f1-2025"
     ? (packet: TelemetryPacket, last: TelemetryPacket) =>

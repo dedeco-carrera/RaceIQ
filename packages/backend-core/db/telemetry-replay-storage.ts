@@ -472,7 +472,7 @@ export async function getSessionTelemetryReplaySource(sessionId: number, gameId:
           missingBroadcastFrame = true;
         }
         try {
-          const packet = serverGame.tryParse(record.frame, state);
+          const packet = serverGame.tryParse(record.frame, state, serverGame.id === "gt7" ? record.frameTimeMs : undefined);
           if (!packet) continue;
           if (replayBroadcast) {
             const triplet = unpackTriplet(record.frame);
@@ -581,7 +581,7 @@ if (record.kind === "segment-context") { inContext = true; continue; }
     let packet: TelemetryPacket | null;
     try {
       countFullPacketMaterialized();
-      packet = serverGame.tryParse(record.frame, state);
+      packet = serverGame.tryParse(record.frame, state, serverGame.id === "gt7" ? record.frameTimeMs : undefined);
       if (packet) {
         applyReplayTime(packet, record.frameTimeMs);
         normalizeReplayPacket(packet, serverGame);
@@ -602,7 +602,7 @@ function applyReplayTime(packet: TelemetryPacket, frameTimeMs?: number) {
 export function parseReplayFrame(frame: Buffer, serverGame: ReturnType<typeof getServerGame>, state: unknown, frameTimeMs?: number): TelemetryPacket | null {
   try {
     countFullPacketMaterialized();
-    const packet = serverGame.tryParse(frame, state);
+    const packet = serverGame.tryParse(frame, state, serverGame.id === "gt7" ? frameTimeMs : undefined);
     if (packet) {
       applyReplayTime(packet, frameTimeMs);
       normalizeReplayPacket(packet, serverGame);
@@ -654,7 +654,11 @@ let trailingPacket: TelemetryPacket | null = null;
         if (inContext && state != null) {
           parseReplayFrame(frame, serverGame, state, frameTimeMs);
         } else if (state != null && serverGame.primeParserState) {
-          try { countParserStatePrime(); serverGame.primeParserState(frame, state); } catch {}
+          try {
+            countParserStatePrime();
+            if (serverGame.id === "gt7" && frameTimeMs !== undefined) serverGame.tryParse(frame, state, frameTimeMs);
+            else serverGame.primeParserState(frame, state);
+          } catch {}
         }
         continue;
       }

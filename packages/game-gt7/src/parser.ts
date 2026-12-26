@@ -436,7 +436,7 @@ function parseGT7(buffer: Buffer, state: GT7ParserState, timestampMs = Date.now(
       ...(carCategory ? { carCategory } : {}),
     },
     IsRaceOn: active ? 1 : 0,
-    TimestampMS: timestampMs >>> 0,
+    TimestampMS: timestampMs,
     EngineMaxRpm: 0, EngineIdleRpm: 0, CurrentEngineRpm: f(0x3c),
     AccelerationX: 0, AccelerationY: 0, AccelerationZ: 0,
     VelocityX: f(0x10), VelocityY: f(0x14), VelocityZ: f(0x18),
