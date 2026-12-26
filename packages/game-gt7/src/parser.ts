@@ -397,6 +397,8 @@ function parseGT7(buffer: Buffer, state: GT7ParserState, timestampMs = Date.now(
   return {
     gameId: "gt7", carId, trackId: state.trackId ?? "unknown", gt7: {
       sessionType,
+      ...(sessionType === "race" && totalLaps > 0 ? { totalLaps } : {}),
+      ...(sessionType === "race" && raw.readInt16LE(0x86) > 0 ? { fieldSize: raw.readInt16LE(0x86) } : {}),
       ...(paused ? { paused: true as const } : {}),
       ...(provisionalDrivingSeat ? { provisionalDrivingSeat: true as const } : {}),
       ...(sessionRestarted ? { sessionRestarted: true as const } : {}),

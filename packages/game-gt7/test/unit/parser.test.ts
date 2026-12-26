@@ -52,6 +52,13 @@ describe("GT7 packet foundation", () => {
     });
   });
 
+  it("preserves the scheduled race lap count and omits unscheduled lengths", () => {
+    const race = makePacket(raw => { raw.writeInt16LE(5, 0x76); raw.writeInt16LE(2, 0x74); raw.writeInt16LE(16, 0x86); });
+    expect(gt7Parser.tryParse(race, gt7Parser.createParserState(), 1_000)?.gt7)
+      .toMatchObject({ sessionType: "race", totalLaps: 5, fieldSize: 16 });
+    expect(gt7Parser.tryParse(packetFixture, gt7Parser.createParserState(), 1_000)?.gt7?.totalLaps).toBeUndefined();
+  });
+
   it("preserves format C category and resumes parser state from a checkpoint", () => {
     const state = gt7Parser.createParserState();
     const packet = makePacket((raw) => raw.write("GR3\0", 0x16c, "ascii"));

@@ -163,6 +163,8 @@ export interface TrackGeometryProvider {
   altitude?(trackId: string): number[] | null;
   /** Bundled reference centre line for the catalogue map and corner detection; defers to `outline` when absent. */
   referenceOutline?(trackId: string): Point[] | null;
+  /** Game-owned estimated sections when no curated layout geometry exists. */
+  referenceSegments?(trackId: string): { segments: NamedSegment[]; totalDist: number } | null;
   /** Authoritative lap length for catalogue-shared segment fractions. */
   sharedSegmentLengthMeters?(trackId: string): number | null;
   /** Game-published sector split fractions and lap length; `null` when the catalogue does not know the track. */

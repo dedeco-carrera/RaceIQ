@@ -27,3 +27,15 @@ The GT7 car ID 3657 is mapped to Prelude Gr.3 by the [gt7info car list at
 (MIT-0). We use the official [Update 1.73 display name HRC Prelude Gr.3](https://www.gran-turismo.com/us/gt7/news/00_4188406.html).
 The new records' source revisions and IDs are retained separately in each JSON;
 existing records remain pinned to their original source revisions.
+
+## Approximate track outlines and analysis zones
+
+The existing captured signatures are reused in the server catalogue. Only
+closed, sufficiently complete paths are rendered; missing paths and closures
+over 50 m or lengths differing by more than 10% are rejected. The captures
+provide a reference trajectory, not an official centreline, edge corridor,
+sector split or optimal line. Detected corner complexes are labelled
+"Estimated zone N", never official turn numbers. Reverse layouts retain the
+same start/finish coordinate and reverse the traversal. Curated per-layout
+facts and geometry take precedence when available. No private driver recordings
+are bundled.

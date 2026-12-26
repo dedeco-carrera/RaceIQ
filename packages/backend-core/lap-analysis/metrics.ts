@@ -17,7 +17,7 @@ import type { TelemetryPacket } from "@raceiq/shared/telemetry/types";
  * from the old definition are discarded instead of silently mixing with new
  * ones inside a single experiment.
  */
-export const LAP_METRICS_ALGO_VERSION = 4;
+export const LAP_METRICS_ALGO_VERSION = 5;
 
 const MPH_TO_KMH = 1.609344;
 

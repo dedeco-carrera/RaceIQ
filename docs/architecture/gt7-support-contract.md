@@ -29,6 +29,7 @@ Initial GT7 support means live packet capture, normalized live telemetry, and la
 - Map GT7 gear nibbles to RaceIQ gear values; retain unavailable fields as unavailable in the adapter capability model.
 - Derive unsigned wheel surface-speed / car-speed slip ratio only above 1 m/s. It is a proxy, not signed SAE slip ratio.
 - GT7's packet reports total laps as zero in time trials. Use this for the coarse session type (`time-trial` or `race`); do not infer Race A/B/C, Daily Race, or World Series identity from telemetry.
+- Race Engineer receives the native scheduled lap count, field size and coarse session type, and derives remaining laps including the current lap. An estimated time to finish is available only after at least two clean laps and is distinct from a simulator countdown. It does not assume a race countdown, pit status, flags, or competitor gaps from GT7 packets.
 - Event name, event class restriction, and weekly schedule are not in telemetry. Packet format `C` includes the car's category, which does not identify the event's restrictions. Keep event labels unset until an explicit event catalog or user annotation exists.
 
 ## Shared consumption
@@ -58,3 +59,21 @@ Track matching uses bundled signatures and leaves ambiguous or unsupported
 layouts unknown. A completed lap is needed before attribution can be resolved.
 The weekly-event layouts are only part of the catalog. No event identity or
 class restriction is inferred from the car category.
+
+## Track geometry and estimated zones
+
+GT7 track IDs are inferred from completed laps. Each known layout maps to its
+own catalog slug; curated game-specific fractions, if later added, take priority.
+The server geometry provider reuses the pinned public signature paths, retaining
+their lap origin and reversing traversal for reverse layouts. This is a
+reference driving path, not a surveyed centreline or track edge. Missing,
+incomplete or non-closing paths are not substituted with a similar layout.
+
+The shared detector generates estimated corner complexes (no official turn
+number) and uses the same fractions for catalogue routes, static lap metrics
+and live segment timing. The real-time detector and lap metrics use distance
+progress, so segment times remain estimates; do not infer track limits,
+official sectors, braking markers, or an optimal racing line from these paths.
+Autumn Ring West has 18 estimated zones, distinct from the published 32 turns.
+Future curated per-layout geometry should be checked against the published map
+and recorded world coordinates before replacing any estimated zones.

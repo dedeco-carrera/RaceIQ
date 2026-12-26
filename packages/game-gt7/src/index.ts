@@ -3,10 +3,12 @@ import { LapDetector } from "@raceiq/game-sdk/lap-detection/detector";
 import { renderAnalystSchemaForPrompt } from "@raceiq/game-sdk/ai/schemas";
 import { gt7Adapter } from "@raceiq/game-gt7-metadata/index";
 import { gt7Parser } from "./parser";
+import { gt7TrackGeometry } from "./track-geometry";
 
 export const gt7ServerAdapter: ServerGameAdapter = {
   parserStateIsFrameLocal: false,
   ...gt7Adapter,
+  trackGeometry: gt7TrackGeometry,
   runtime: {
     pit: { seedFuelFromHistory: true, seedTireWearFromHistory: false, useDistanceBasedWearCurves: false },
     bestLapFromSession: false,

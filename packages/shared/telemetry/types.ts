@@ -6,6 +6,10 @@ import type { LMUExtendedData, LmuLiveContext } from "./lmu";
 export interface GT7ExtendedData {
   /** Packet-derived coarse session type. GT7 does not expose event identity. */
   sessionType: "race" | "time-trial";
+  /** Native scheduled lap count, absent for unscheduled sessions. */
+  totalLaps?: number;
+  /** Native number of positions in a scheduled race. */
+  fieldSize?: number;
   /** First active Format C packet with a positive native lap timer. */
   nativeLapStarted?: true;
   /** Driving seat retained while the game is paused; not a recorded driving sample. */
