@@ -29,11 +29,9 @@ export function detectSessionBoundary(
   policy?: LapLifecyclePolicy | null,
 ): SessionBoundaryReason | null {
   if (!session) return "no-session";
-  if (packet.gameId === "gt7" && packet.gt7?.sessionRestarted) return "source-restarted";
+  if (packet.gt7?.sessionRestarted && packet.gameId === "gt7") return "source-restarted";
   const endsSession = (reason: SessionBoundaryReason) => !policy?.continuesSession?.(reason, session, packet);
-  if (packet.sessionUID && session.sessionUID && packet.sessionUID !== session.sessionUID) {
-    if (endsSession("session-uid-changed")) return "session-uid-changed";
-  }
+  if (packet.sessionUID && session.sessionUID && packet.sessionUID !== session.sessionUID && endsSession("session-uid-changed")) return "session-uid-changed";
   if (currentLapNumber > 1 && packet.LapNumber === 1 && endsSession("lap-number-reset")) {
     return "lap-number-reset";
   }
