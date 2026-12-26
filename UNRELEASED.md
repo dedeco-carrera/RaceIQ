@@ -30,6 +30,7 @@
 - Race Engineer: spoken answers no longer depend on enabling automatic callouts for an unrelated game.
 - Development dashboard: authenticated local voice questions use the same ChatGPT subscription access as typed questions.
 
+- Race Engineer: a question you type while the previous one is still being sent is no longer erased.
 - New recordings are no longer compressed straight away. RaceIQ now waits 30 minutes, as intended.
 - Finishing a recording no longer waits on unrelated disks on macOS and Linux.
 - Starting a chart zoom right after closing a dialog no longer gets ignored.
@@ -63,6 +64,18 @@
 
 ### Internal
 
+- Downloading test recordings is tried again for up to 100 seconds when the connection to GitHub fails.
+- The test speed plan records the CI results of 26 December and what still makes runs fail.
+- Upgrade tests now report the error that failed them instead of a lost connection during their cleanup.
+- The LMU index ownership tests and the clean seed test use shorter recordings, so slow CI machines no longer push them over their time limits.
+- The live telemetry test that measures gaps between frames now shows when each frame arrived if it fails.
+- CI runs finish about a minute and a half sooner, because two jobs that only repeated other checks no longer run.
+- Type checks, unit tests, integration tests and screenshot previews can now run on every CI machine, so they wait less for a free one.
+- Browser tests run two features at a time per CI runner, so a full run needs about half as many browser jobs.
+- Responsive screenshot previews use two CI jobs instead of four.
+- Fixed an Analyse browser test that failed when it ran within a minute of the failed-report test.
+- Fixed two tests that failed on busy CI runners: one built every opponent index twice, the other compared radio callouts that depend on the exact moment.
+- Upgrade tests now wait for a busy database, as the app does, instead of failing at once.
 - Upgrade tests that run into their time limit now say what they were waiting for.
 - Browser and visual jobs in CI start after the smoke check, which stops them early when the app does not start. They also reuse the server that smoke built, so most of them no longer build it again.
 - The test speed plan now lists measured CI times next to each target and what is still open.
