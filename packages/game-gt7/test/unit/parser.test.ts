@@ -7,19 +7,23 @@ import signatures from "@raceiq/game-gt7-metadata/track-signatures.json";
 
 const packetFixture = readFileSync(new URL("../fixtures/gt7-format-c-packet.udp", import.meta.url));
 
-function makePacket(update: (raw: Buffer) => void): Buffer {
-  const encrypted = Buffer.from(packetFixture);
+function makePacket(update: (raw: Buffer) => void, fixture: Buffer = packetFixture): Buffer {
+  const encrypted = Buffer.from(fixture);
   const raw = decryptGT7Datagram(encrypted);
   if (!raw) throw new Error("Invalid GT7 test fixture");
   const stream = Buffer.alloc(encrypted.length);
   for (let index = 0; index < encrypted.length; index++) stream[index] = encrypted[index]! ^ raw[index]!;
   update(raw);
-  if (!raw.subarray(0x40, 0x44).equals(decryptGT7Datagram(packetFixture)!.subarray(0x40, 0x44))) {
+  if (!raw.subarray(0x40, 0x44).equals(decryptGT7Datagram(fixture)!.subarray(0x40, 0x44))) {
     throw new Error("Test packet update must preserve the cleartext nonce source");
   }
   const output = Buffer.alloc(raw.length);
   for (let index = 0; index < raw.length; index++) output[index] = raw[index]! ^ stream[index]!;
   return output;
+}
+
+function advancePose(packet: Buffer, meters: number): Buffer {
+  return makePacket(raw => raw.writeFloatLE(raw.readFloatLE(0x04) + meters, 0x04), packet);
 }
 
 describe("GT7 packet foundation", () => {
@@ -107,8 +111,8 @@ describe("GT7 packet foundation", () => {
     expect(state).toEqual(gt7Parser.createParserState());
     const drive = makePacket(raw => { raw.writeUInt16LE(0x19, 0x8e); raw.writeInt32LE(0, 0x15c); });
     expect(gt7Parser.tryParse(drive, state, 1_017)?.gt7?.sessionRestarted).toBeUndefined();
-    gt7Parser.tryParse(drive, state, 1_034);
-    gt7Parser.tryParse(drive, state, 1_051);
+    gt7Parser.tryParse(advancePose(drive, 1), state, 1_034);
+    gt7Parser.tryParse(advancePose(drive, 2), state, 1_051);
     expect(state.distanceM).toBeGreaterThan(0);
     for (let n = 0; n < 60; n++) expect(gt7Parser.tryParse(replay, state, 2_000 + n * 17)).toBeNull();
     expect(state.lapNumber).toBeNull();
@@ -118,11 +122,42 @@ describe("GT7 packet foundation", () => {
     expect(gt7Parser.tryParse(drive, restored, 4_000)).toMatchObject({ IsRaceOn: 1, DistanceTraveled: 0, CurrentLap: 0, gt7: { provisionalDrivingSeat: true } });
     for (const target of [restored, state]) {
       if (target === state) gt7Parser.tryParse(drive, target, 4_000);
-      expect(gt7Parser.tryParse(drive, target, 4_017)?.gt7?.provisionalDrivingSeat).toBe(true);
-      expect(gt7Parser.tryParse(drive, target, 4_034)?.gt7?.sessionRestarted).toBe(true);
+      expect(gt7Parser.tryParse(advancePose(drive, 1), target, 4_017)?.gt7?.provisionalDrivingSeat).toBe(true);
+      expect(gt7Parser.tryParse(advancePose(drive, 2), target, 4_034)?.gt7?.sessionRestarted).toBe(true);
     }
     const timed = makePacket(raw => { raw.writeUInt16LE(0x19, 0x8e); raw.writeInt32LE(17, 0x15c); });
     expect(gt7Parser.tryParse(timed, state, 4_051)?.gt7).toMatchObject({ nativeLapStarted: true });
+  });
+
+  it("does not confirm a frozen driving snapshot briefly resurfacing during replay exit", () => {
+    const state = gt7Parser.createParserState();
+    const frame = (flags: number, timer: number, x: number, lap = 5) => makePacket(raw => {
+      raw.writeUInt16LE(flags, 0x8e);
+      raw.writeInt16LE(lap, 0x74);
+      raw.writeInt32LE(timer, 0x15c);
+      raw.writeFloatLE(54.05, 0x4c);
+      raw.writeFloatLE(x, 0x04);
+    });
+    for (let i = 0; i < 3; i++) gt7Parser.tryParse(frame(25, 1479 + i * 17, -67.542 + i), state, 1_000 + 17 * i);
+    // The native pause flag briefly disappears but speed and pose are frozen.
+    const paused = frame(27, 1496, -67.542);
+    expect(gt7Parser.tryParse(paused, state, 1_051)?.gt7?.paused).toBe(true);
+    const before = state.distanceM;
+    const stale = frame(25, 1496, -67.542);
+    expect(gt7Parser.tryParse(stale, state, 1_068)?.gt7?.paused).toBe(true);
+    expect(gt7Parser.tryParse(stale, state, 32_000)?.gt7?.paused).toBe(true);
+    expect(state.distanceM).toBe(before);
+    expect(gt7Parser.tryParse(frame(24, 0, -138, 0), state, 32_017)).toBeNull();
+    const restored = gt7Parser.restoreParserCheckpoint(null, gt7Parser.captureParserCheckpoint(state)!)!;
+    for (let i = 0; i < 6; i++) {
+      const packet = gt7Parser.tryParse(stale, restored, 100_000 + i * 80);
+      expect(packet?.gt7?.provisionalDrivingSeat).toBe(true);
+      expect(packet?.gt7?.sessionRestarted).toBeUndefined();
+    }
+    expect(gt7Parser.tryParse(frame(24, 0, -138, 0), restored, 101_000)).toBeNull();
+    expect(gt7Parser.tryParse(frame(25, 17, -170, 1), restored, 102_000)?.gt7?.provisionalDrivingSeat).toBe(true);
+    expect(gt7Parser.tryParse(frame(25, 34, -169, 1), restored, 102_017)?.gt7?.provisionalDrivingSeat).toBe(true);
+    expect(gt7Parser.tryParse(frame(25, 51, -168, 1), restored, 102_034)?.gt7?.sessionRestarted).toBe(true);
   });
 
   it("does not confirm a two-frame driving-seat lead-in interrupted by loading", () => {
@@ -130,11 +165,11 @@ describe("GT7 packet foundation", () => {
     const drive = makePacket(raw => { raw.writeUInt16LE(0x09, 0x8e); raw.writeInt32LE(0, 0x15c); });
     const loading = makePacket(raw => raw.writeUInt16LE(0x0d, 0x8e));
     expect(gt7Parser.tryParse(drive, state, 1_000)?.gt7?.provisionalDrivingSeat).toBe(true);
-    expect(gt7Parser.tryParse(drive, state, 1_017)?.gt7?.provisionalDrivingSeat).toBe(true);
+    expect(gt7Parser.tryParse(advancePose(drive, 1), state, 1_017)?.gt7?.provisionalDrivingSeat).toBe(true);
     expect(gt7Parser.tryParse(loading, state, 1_034)).toBeNull();
     expect(gt7Parser.tryParse(drive, state, 1_100)?.gt7?.provisionalDrivingSeat).toBe(true);
-    expect(gt7Parser.tryParse(drive, state, 1_117)?.gt7?.provisionalDrivingSeat).toBe(true);
-    const confirmed = gt7Parser.tryParse(drive, state, 1_134);
+    expect(gt7Parser.tryParse(advancePose(drive, 1), state, 1_117)?.gt7?.provisionalDrivingSeat).toBe(true);
+    const confirmed = gt7Parser.tryParse(advancePose(drive, 2), state, 1_134);
     expect(confirmed?.gt7?.provisionalDrivingSeat).toBeUndefined();
     expect(confirmed?.gt7?.sessionRestarted).toBeUndefined();
   });
@@ -147,8 +182,8 @@ describe("GT7 packet foundation", () => {
     expect(gt7Parser.tryParse(loading, state, 2_020)).toBeNull();
     const drive = makePacket(raw => { raw.writeUInt16LE(1, 0x74); raw.writeUInt16LE(5, 0x76); raw.writeUInt16LE(153, 0x8e); raw.writeFloatLE(15, 0x4c); });
     expect(gt7Parser.tryParse(drive, state, 2_100)?.gt7?.provisionalDrivingSeat).toBe(true);
-    expect(gt7Parser.tryParse(drive, state, 2_117)?.gt7?.provisionalDrivingSeat).toBe(true);
-    expect(gt7Parser.tryParse(drive, state, 2_134)?.gt7?.provisionalDrivingSeat).toBeUndefined();
+    expect(gt7Parser.tryParse(advancePose(drive, 1), state, 2_117)?.gt7?.provisionalDrivingSeat).toBe(true);
+    expect(gt7Parser.tryParse(advancePose(drive, 2), state, 2_134)?.gt7?.provisionalDrivingSeat).toBeUndefined();
   });
 
   it("preserves the final race lap but ignores the post-race mode flicker and stationary menu", () => {
@@ -158,7 +193,7 @@ describe("GT7 packet foundation", () => {
       raw.writeFloatLE(speed, 0x4c); raw.writeInt32LE(timer, 0x15c); raw.writeUInt8(throttle, 0x91); raw.writeUInt8(0, 0x92);
     });
     const race = frame(5, 5, 153, 45, 104_500, 255);
-    for (let i = 0; i < 3; i++) gt7Parser.tryParse(race, state, 1_000 + 17 * i);
+    for (let i = 0; i < 3; i++) gt7Parser.tryParse(advancePose(race, i), state, 1_000 + 17 * i);
     expect(gt7Parser.tryParse(frame(6, 5, 153, 49, 104_520, 255), state, 1_051)).toMatchObject({ LapNumber: 6, gt7: { sessionType: "race", raceCompleted: true } });
     const restored = gt7Parser.restoreParserCheckpoint(null, gt7Parser.captureParserCheckpoint(state)!)!;
     for (const target of [state, restored]) {
@@ -170,8 +205,8 @@ describe("GT7 packet foundation", () => {
       for (let i = 0; i < 5; i++) expect(gt7Parser.tryParse(preview, target, 2_000 + 17 * i)?.gt7?.provisionalDrivingSeat).toBe(true);
       const moving = frame(1, 0, 153, 9, 0, 255);
       expect(gt7Parser.tryParse(moving, target, 2_100)?.gt7?.provisionalDrivingSeat).toBe(true);
-      expect(gt7Parser.tryParse(moving, target, 2_117)?.gt7?.provisionalDrivingSeat).toBe(true);
-      expect(gt7Parser.tryParse(moving, target, 2_134)?.gt7).toMatchObject({ sessionType: "time-trial", sessionRestarted: true });
+      expect(gt7Parser.tryParse(advancePose(moving, 1), target, 2_117)?.gt7?.provisionalDrivingSeat).toBe(true);
+      expect(gt7Parser.tryParse(advancePose(moving, 2), target, 2_134)?.gt7).toMatchObject({ sessionType: "time-trial", sessionRestarted: true });
     }
   });
 
@@ -179,7 +214,7 @@ describe("GT7 packet foundation", () => {
     const state = gt7Parser.createParserState();
     const drive = makePacket(raw => { raw.writeUInt16LE(0x19, 0x8e); raw.writeInt32LE(500, 0x15c); });
     gt7Parser.tryParse(drive, state, 1_000);
-    gt7Parser.tryParse(drive, state, 1_017);
+    gt7Parser.tryParse(advancePose(drive, 1), state, 1_017);
     const before = structuredClone(state);
     const paused = makePacket(raw => { raw.writeUInt16LE(0x1b, 0x8e); raw.writeUInt16LE(99, 0x74); raw.writeFloatLE(50, 0x4c); });
     expect(gt7Parser.tryParse(paused, state, 1_034)).toMatchObject({ IsRaceOn: 0, LapNumber: before.lapNumber, gt7: { paused: true } });

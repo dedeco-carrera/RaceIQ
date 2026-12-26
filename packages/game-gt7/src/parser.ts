@@ -79,6 +79,8 @@ export interface GT7ParserState {
   finishedRaceLap?: number;
   /** A short driving-seat lead-in may precede loading; require stable entry for recording. */
   activeSeatFrames?: number;
+  /** Native lap counter, timer, world X/Z and speed for detecting stale simulator snapshots. */
+  motionSample?: [number, number, number, number, number];
   lapStartTimestampMs: number | null;
   lapNumber: number | null;
   /** True after GT7's native current-lap timer starts for the current lap. */
@@ -134,7 +136,8 @@ function validStateTiming(state: GT7ParserState): boolean {
     (state.pausedAtMs === undefined || (typeof state.pausedAtMs === "number" && Number.isFinite(state.pausedAtMs))) &&
     (state.sessionEnded === undefined || state.sessionEnded === true) &&
     (state.finishedRaceLap === undefined || (Number.isInteger(state.finishedRaceLap) && state.finishedRaceLap > 0)) &&
-    (state.activeSeatFrames === undefined || (Number.isInteger(state.activeSeatFrames) && state.activeSeatFrames >= 0 && state.activeSeatFrames <= CONFIRMED_DRIVING_SEAT_FRAMES));
+    (state.activeSeatFrames === undefined || (Number.isInteger(state.activeSeatFrames) && state.activeSeatFrames >= 0 && state.activeSeatFrames <= CONFIRMED_DRIVING_SEAT_FRAMES)) &&
+    (state.motionSample === undefined || (Array.isArray(state.motionSample) && state.motionSample.length === 5 && state.motionSample.every(Number.isFinite)));
 }
 
 function validStateGeometry(state: GT7ParserState): boolean {
@@ -301,6 +304,7 @@ function endDrivingSeat(state: GT7ParserState): void {
   Object.assign(state, createGT7ParserState());
   delete state.pausedAtMs;
   delete state.finishedRaceLap;
+  delete state.motionSample;
   if (ended) state.sessionEnded = true;
   else delete state.sessionEnded;
 }
@@ -336,12 +340,25 @@ function parseGT7(buffer: Buffer, state: GT7ParserState, timestampMs = Date.now(
     if (state.lapNumber !== null) endDrivingSeat(state);
     return null;
   }
-  const paused = (flags & 2) !== 0;
+  const motion: NonNullable<GT7ParserState["motionSample"]> = [rawLap, nativeTimerMs, f(0x04), f(0x0c), speed];
+  const previousMotion = state.motionSample;
+  const progressed = !previousMotion || motion.some((value, index) => index < 4 && value !== previousMotion[index]);
+  // Leaving the pause menu can clear the pause bit before the simulator
+  // actually runs again. A nonzero speed with exactly the same pose and
+  // native timer (within one frame) is a frozen snapshot, not live motion.
+  const frozenPause = state.pausedAtMs !== undefined && previousMotion !== undefined &&
+    rawLap === previousMotion[0] && speed > 0.5 && nativeTimerMs > 0 &&
+    Math.abs(nativeTimerMs - previousMotion[1]) <= 50 &&
+    motion[2] === previousMotion[2] && motion[3] === previousMotion[3] && speed === previousMotion[4];
+  const paused = (flags & 2) !== 0 || frozenPause;
   if (paused && (state.lapNumber === null || state.carId === null || state.sessionType === null)) return null;
   const previousSeatFrames = state.activeSeatFrames ?? (state.lapNumber === null ? 0 : CONFIRMED_DRIVING_SEAT_FRAMES);
   // A moving pre-race preview can also report zero laps and timer. Keep
   // those lead-in samples provisional until a real lap or moving race start.
-  if (!paused && (confirmed || rawLap > 0 || (totalLaps > 0 && speed > 0.5))) state.activeSeatFrames = Math.min(CONFIRMED_DRIVING_SEAT_FRAMES, previousSeatFrames + 1);
+  // A replay exit can briefly restore the last driving packet while
+  // advancing its network sequence. Count only distinct simulator samples.
+  if (!paused && progressed && (confirmed || rawLap > 0 || (totalLaps > 0 && speed > 0.5))) state.activeSeatFrames = Math.min(CONFIRMED_DRIVING_SEAT_FRAMES, previousSeatFrames + 1);
+  state.motionSample = motion;
   const provisionalDrivingSeat = (state.activeSeatFrames ?? previousSeatFrames) < CONFIRMED_DRIVING_SEAT_FRAMES;
   const sessionRestarted = !paused && !provisionalDrivingSeat && state.sessionEnded === true;
   let sample: ReturnType<typeof updateGT7State>;
