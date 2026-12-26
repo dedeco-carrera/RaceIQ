@@ -39,3 +39,8 @@ sector split or optimal line. Detected corner complexes are labelled
 same start/finish coordinate and reverse the traversal. Curated per-layout
 facts and geometry take precedence when available. No private driver recordings
 are bundled.
+
+Tsukuba's Course 2000 operator section names are combined with geometry-derived
+bounds and CC0 surveyed apex anchors, retaining the estimated flag and without
+official turn numbers. See [Daily Race corner research](DAILY-RACE-CORNER-RESEARCH.md)
+for specific sources and the coverage plan.

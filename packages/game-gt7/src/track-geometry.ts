@@ -2,6 +2,7 @@ import type { TrackGeometryProvider } from "@raceiq/game-sdk/games/types";
 import signaturesJson from "@raceiq/game-gt7-metadata/track-signatures.json";
 import { autoTrackSegments } from "@raceiq/shared/racing/tracks/curation/generate";
 import type { NamedSegment } from "@raceiq/shared/racing/tracks/named-segments";
+import { namedGT7Sections } from "./named-reference-sections";
 
 type Point = { x: number; z: number };
 type Reference = { points: Point[]; segments?: { segments: NamedSegment[]; totalDist: number } };
@@ -37,6 +38,11 @@ export const gt7TrackGeometry: TrackGeometryProvider = {
     const reference = referenceFor(trackId);
     if (!reference) return null;
     if (!reference.segments) {
+      const named = namedGT7Sections(trackId, reference.points);
+      if (named) {
+        reference.segments = named;
+        return named;
+      }
       const result = autoTrackSegments(reference.points);
       // A detected complex may encompass multiple official corners. Never assign turn numbers.
       let zone = 0;

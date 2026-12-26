@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { gt7TrackGeometry } from "../../src/track-geometry";
+import { namedGT7Sections } from "../../src/named-reference-sections";
 import { identifyGT7Track } from "@raceiq/game-gt7-metadata/tracks";
 
 describe("GT7 captured reference geometry", () => {
@@ -16,6 +17,22 @@ describe("GT7 captured reference geometry", () => {
     expect(reference.segments.every((segment) => segment.startFrac >= 0 && segment.endFrac <= 1)).toBe(true);
     expect(gt7TrackGeometry.boundaries("a0b68f")).toBeNull();
     expect(gt7TrackGeometry.raceLine("a0b68f")).toBeNull();
+  });
+
+  test("Tsukuba uses eight named sections without asserting official turn numbers", () => {
+    const result = gt7TrackGeometry.referenceSegments!("f18da2")!;
+    const corners = result.segments.filter((segment) => segment.type === "corner");
+    expect(corners.map((segment) => segment.name)).toEqual([
+      "First Corner", "S-Curve (left)", "S-Curve (right)", "First Hairpin",
+      "Dunlop", "80R / 170R", "Second Hairpin", "Final Corner",
+    ]);
+    expect(corners.every((segment) => segment.estimated === true && segment.number === undefined)).toBe(true);
+    expect(result.segments[0]!.startFrac).toBe(0);
+    expect(result.segments.at(-1)!.endFrac).toBe(1);
+    expect(result.segments.slice(1).every((segment, i) => segment.startFrac === result.segments[i]!.endFrac)).toBe(true);
+    expect(result.segments.every((segment) => segment.endFrac > segment.startFrac)).toBe(true);
+    expect(namedGT7Sections("f18da2", gt7TrackGeometry.outline("a0b68f")!)).toBeNull();
+    expect(namedGT7Sections("f18da2", [...gt7TrackGeometry.outline("f18da2")!].reverse())).toBeNull();
   });
 
   test("reverse layout preserves lap origin and traverses in reverse", () => {
