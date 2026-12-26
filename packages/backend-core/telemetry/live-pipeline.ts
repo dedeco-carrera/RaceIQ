@@ -1356,7 +1356,7 @@ export class LiveTelemetryPipeline {
    * Metadata-only canonical import path. Records and feeds lap detection,
    * while avoiding live-only trackers, projection, publication, and issues.
    */
-  async processLapIndexPacket(packet: LapIndexPacket, source?: PacketSourceReference, frameTimeMs?: number): Promise<void> {
+  async processLapIndexPacket(packet: LapIndexPacket, source?: PacketSourceReference, frameTimeMs?: number, completionContextOnly = false): Promise<void> {
     const detector = this._getOrCreateDetector(packet.gameId);
     this._processingCaptureSource = source && !Buffer.isBuffer(source) && "frame" in source ? source : null;
     this._processingNativeFrame = Buffer.isBuffer(source) ? source : this._processingCaptureSource?.frame ?? null;
@@ -1391,7 +1391,7 @@ export class LiveTelemetryPipeline {
       if (rawByteOffset !== undefined && rawOrdinal !== undefined) {
         detector.observeSourceRecord?.(rawByteOffset, this.recorder.getCurrentByteOffset(), rawOrdinal);
       }
-      await detector.feed(telemetryPacket, rawByteOffset, rawOrdinal);
+      await detector.feed(telemetryPacket, rawByteOffset, rawOrdinal, completionContextOnly);
       if (source && this.recorder.active && this.recorder.epoch !== epochBefore) {
         if (this._processingNativeFrame) this._writeProcessingTrigger();
         else if ("rawOffset" in source) detector.setCurrentLapByteOffset?.(source.rawOffset);

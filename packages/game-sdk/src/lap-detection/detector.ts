@@ -263,13 +263,13 @@ export class LapDetector implements ILapDetector, LapOwnershipSource {
     this.pendingIncompleteLapId = null;
     await this.lapPersistence;
   }
-  async feed(packet: TelemetryPacket, rawByteOffset?: number, rawOrdinal?: number): Promise<void> {
+  async feed(packet: TelemetryPacket, rawByteOffset?: number, rawOrdinal?: number, completionContextOnly = false): Promise<void> {
     if (!this._loggedFeedOnce) {
       console.log("[Lap Detector] Started receiving packets from pipeline");
       this._loggedFeedOnce = true;
     }
     if (packet.gameId === "gt7" && (packet.IsRaceOn === 0 || packet.gt7?.provisionalDrivingSeat)) {
-      await this.engine.feed(packet, rawByteOffset, rawOrdinal);
+      await this.engine.feed(packet, rawByteOffset, rawOrdinal, completionContextOnly);
       return;
     }
     if (packet.gameId === "gt7" && !packet.gt7?.sessionRestarted && packet.trackId !== "unknown" &&
@@ -278,7 +278,7 @@ export class LapDetector implements ILapDetector, LapOwnershipSource {
       this.currentSession.trackId = packet.trackId;
       if (this.engine.state.session?.gameId === "gt7") this.engine.state.session.trackId = packet.trackId;
     }
-    await this.engine.feed(packet, rawByteOffset, rawOrdinal);
+    await this.engine.feed(packet, rawByteOffset, rawOrdinal, completionContextOnly);
     await this.fillSourceEventId(packet);
   }
 

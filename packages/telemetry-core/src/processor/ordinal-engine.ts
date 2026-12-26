@@ -260,7 +260,7 @@ export class OrdinalDetectorEngine {
     }
     this.lastInputTelemetry = packet;
   }
-  async feed(packet: TelemetryPacket, rawByteOffset?: number, rawOrdinal?: number): Promise<void> {
+  async feed(packet: TelemetryPacket, rawByteOffset?: number, rawOrdinal?: number, completionContextOnly = false): Promise<void> {
     const s = this.state;
     // A paused driving seat keeps the active lap alive, but cannot start or advance a lap.
     // Other inactive GT7 packets are rejected by the parser (defensive guard for callers).
@@ -351,7 +351,8 @@ export class OrdinalDetectorEngine {
     // GT7 increments the lap number once at the chequered flag while holding
     // the previous lap's time. The finishing frame closes that lap but must
     // not open a fictitious running/incomplete lap beyond the race distance.
-    if (packet.gameId === "gt7" && packet.gt7?.raceCompleted) {
+    // Archive completion context likewise can close but never own a new lap.
+    if (completionContextOnly || (packet.gameId === "gt7" && packet.gt7?.raceCompleted)) {
       this.discardIncompleteLap();
       return;
     }

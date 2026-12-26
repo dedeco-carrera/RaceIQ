@@ -29,6 +29,8 @@
 
 ### Fixes
 
+- GT7: exported lap and session ZIPs can be imported without changing native packet timing or creating extra laps from finish-line context.
+
 - GT7: brief loading interruptions during a continuing race no longer create extra sessions; affected laps are excluded from clean-lap comparisons.
 
 - Race Engineer: a question you type while the previous one is still being sent is no longer erased.

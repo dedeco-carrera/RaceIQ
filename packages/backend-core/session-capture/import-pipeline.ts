@@ -449,17 +449,19 @@ capturePrefixes = [];
       }
       const frameTimeMs = Buffer.isBuffer(sourceFrame) ? undefined : sourceFrame.frameTimeMs;
       const frame = Buffer.isBuffer(sourceFrame) ? sourceFrame : sourceFrame.frame;
-      const gt7Clock = gameId === "gt7" ? frameTimeMs : undefined;
+      // GT7 integrates travelled distance from the native acquisition clock.
+      // Offline decode speed must not change its distance or lap validity.
+      const parserTimestamp = gameId === "gt7" ? frameTimeMs : undefined;
       if (inParserContext) {
         const packet = lastOwnedPacket
-          ? serverGame.tryParseLapIndex(frame, state, gt7Clock)
-          : (serverGame.tryParse(frame, state, gt7Clock), null);
+          ? serverGame.tryParseLapIndex(frame, state, parserTimestamp)
+          : (serverGame.tryParse(frame, state, parserTimestamp), null);
         pipeline.recordSessionContextFrame(frame, false, frameTimeMs);
         // Trailing context can complete detection, but is persisted outside the owned window.
         if (lastOwnedPacket && packet &&
             (packet.LapNumber > lastOwnedPacket.LapNumber || isDelayedFinishContext(lastOwnedPacket, packet))) {
           applyFrameTime(packet, frameTimeMs);
-          await pipeline.processLapIndexPacket(packet, undefined, frameTimeMs);
+          await pipeline.processLapIndexPacket(packet, undefined, frameTimeMs, gameId === "gt7" && packet.LapNumber > lastOwnedPacket.LapNumber);
         }
         return false;
       }
@@ -477,7 +479,7 @@ capturePrefixes = [];
       }
       pipeline.captureParserSource({ gameId, sequence: sourceSequence++, frame, locator: null, deferCapture: capturePrefixes.length > 0,
         ...(frameTimeMs === undefined ? {} : { timestampMs: frameTimeMs }) });
-      const packet = serverGame.tryParseLapIndex(frame, state, gt7Clock);
+      const packet = serverGame.tryParseLapIndex(frame, state, parserTimestamp);
       if (!packet) {
         if (completeLapStart) pipeline.recordSessionContextFrame(frame, true, frameTimeMs);
         return false;
