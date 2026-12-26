@@ -56,6 +56,28 @@ Other fictional layout references: [Trial Mountain](https://gtcoach.app/gt7/trac
 [Kyoto Yamagiwa](https://gtcoach.app/gt7/tracks/kyoto-yamagiwa/), [Lago Maggiore Full Reverse](https://gtcoach.app/gt7/tracks/autodrome-lago-maggiore-reverse/).
 Use independently captured geometry and verify the lap origin and direction.
 
+## Weekly event matrix
+
+| Monday (2026) | Race A | Race B | Race C |
+|---|---|---|---|
+| 21 Sep | Laguna Seca | Fuji | Sardegna A |
+| 28 Sep | Tokyo East Clockwise | Lago Maggiore Full Reverse | Red Bull Ring |
+| 5 Oct | Nürburgring GP | Kyoto Yamagiwa | Daytona Road |
+| 12 Oct | Red Bull Ring | Spa | Sardegna B |
+| 19 Oct | Gilles-Villeneuve | Interlagos | Suzuka |
+| 26 Oct | SUGO | Big Willow | SUGO |
+| 2 Nov | Dragon Trail Gardens | Grand Valley Highway 1 | Watkins Glen Long |
+| 9 Nov | Suzuka East | Trial Mountain | Road Atlanta |
+| 16 Nov | Blue Moon Bay Infield A | Deep Forest | Suzuka |
+| 23 Nov | Kyoto Miyabi | Kyoto Yamagiwa | Le Mans |
+| 30 Nov | Sardegna A | SUGO | Lago Maggiore Full |
+| 7 Dec | Daytona Road | Lago Maggiore Full Reverse | Yas Marina |
+| 14 Dec | Autumn Ring | Brands Hatch GP | Barcelona No Chicane |
+| 21 Dec | SUGO | Red Bull Ring | Autumn Ring West |
+
+The event facts are from the [GT Coach historical archive](https://gtcoach.app/gt7/daily-races/);
+layout aliases above map to the simulator-specific IDs in the coverage table.
+
 ## Tsukuba pilot (additional frequent/test circuit)
 
 Official game count 8, survey contains 12 unnamed apex markers (no entry/exit
