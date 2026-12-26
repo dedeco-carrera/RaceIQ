@@ -20,6 +20,8 @@ export interface ReplayPanelLayout {
   heights?: Record<string, number>;
 }
 
+export const DEFAULT_GT7_UDP_PORT = 33740;
+
 /** Persisted user settings as returned by `GET /api/settings`. */
 export interface DisplaySettings {
   recordingDirectory: string | null;
@@ -80,6 +82,9 @@ export interface DisplaySettings {
   /** Server-injected canonical active recording directory. */
   resolvedRecordingDirectory?: string;
   udpPort?: number;
+  gt7UdpPort?: number;
+  /** Server-injected environment override; not a writable setting. */
+  gt7UdpPortOverride?: number;
   hudHostname?: string;
   /** Server-injected: whether a Gemini API key is stored */
   geminiApiKeySet?: boolean;

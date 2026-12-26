@@ -1,4 +1,5 @@
 import { createSocket, type Socket } from "node:dgram";
+import { DEFAULT_GT7_UDP_PORT } from "@raceiq/shared/platform/runtime/display-settings";
 
 interface GT7TransportConfig {
   port: number;
@@ -7,9 +8,9 @@ interface GT7TransportConfig {
   consoleAddress: string;
 }
 
-export function readGT7TransportConfig(env: NodeJS.ProcessEnv): GT7TransportConfig {
+export function readGT7TransportConfig(env: NodeJS.ProcessEnv, configuredPort = DEFAULT_GT7_UDP_PORT): GT7TransportConfig {
   const mode = env.GT7_TELEMETRY_MODE ?? "relay";
-  const port = env.GT7_UDP_PORT === undefined ? 33740 : Number(env.GT7_UDP_PORT);
+  const port = env.GT7_UDP_PORT === undefined ? configuredPort : Number(env.GT7_UDP_PORT);
   const format = env.GT7_PACKET_FORMAT ?? "C";
   if (!Number.isInteger(port) || port < 1024 || port > 65535) throw new Error("GT7_UDP_PORT must be an integer between 1024 and 65535");
   if (mode !== "relay" && mode !== "direct") throw new Error("GT7_TELEMETRY_MODE must be relay or direct");

@@ -1,5 +1,6 @@
 import { createSocket, type Socket } from "node:dgram";
 import { featureFlags } from "@raceiq/shared/platform/runtime/feature-flags";
+import { loadSettings } from "@raceiq/runtime-config/settings";
 import { GT7Transport, readGT7TransportConfig } from "./gt7-transport";
 import { Data, Effect } from "effect";
 import { parsePacket } from "@raceiq/backend-core/games/packet-dispatch";
@@ -75,7 +76,7 @@ export class UdpReceiver implements UdpSource {
   }
 
   async start(port: number, hostname: string): Promise<number> {
-    const gt7Config = featureFlags().gt7 ? readGT7TransportConfig(process.env) : null;
+    const gt7Config = featureFlags().gt7 ? readGT7TransportConfig(process.env, loadSettings().gt7UdpPort) : null;
     const socket = createSocket("udp4");
     socket.on("message", (datagram) => this.receive(datagram));
     const { promise, resolve, reject } = Promise.withResolvers<void>();

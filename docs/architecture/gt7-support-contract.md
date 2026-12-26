@@ -14,7 +14,7 @@ Initial GT7 support means live packet capture, normalized live telemetry, and la
 
 ## Input and transport
 
-- Listen on UDP 33740 by default; override with `GT7_UDP_PORT`.
+- Listen on UDP 33740 by default. With GT7 enabled, Settings → Games → Gran Turismo 7 persists the receive port for the next server start. `GT7_UDP_PORT` remains a higher-priority development/relay override and disables editing in the UI. It does not change the general UDP port.
 - In direct mode, send one-byte heartbeats to the console on UDP 33739 every 1.6 seconds.
 - In relay mode, do not send heartbeats; an upstream relay owns the PS5 heartbeat.
 - Default mode is relay, matching the SimHub Windows relay setup.

@@ -4,7 +4,7 @@
 
 ### Features
 
-- Record and review Gran Turismo 7 live sessions with the experimental GT7 option enabled; timed laps are saved separately from untimed approaches.
+- Record and review Gran Turismo 7 live sessions with the experimental GT7 option enabled; timed laps are saved separately from untimed approaches. Configure its separate UDP receive port in Settings → Games.
 
 - Race Engineer: ask about your live race by voice or text, including gaps, laps to catch, corner pace against your own laps or a rival's, and car handling, and hear a short answer between callouts. An optional wake word keeps him quiet until you say “Engineer”.
 - Experiments: start without a setup in Assetto Corsa EVO; RaceIQ shows where to save one and picks it up when you do, or takes one from your library or a file.

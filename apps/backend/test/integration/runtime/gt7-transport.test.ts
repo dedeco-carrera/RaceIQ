@@ -6,7 +6,17 @@ import { resetParserState } from "@raceiq/backend-core/games/packet-dispatch";
 import { initGameAdapters } from "@raceiq/game-catalogs/games/init";
 import { initServerGameAdapters } from "../../../src/games/init";
 import { UdpListener } from "../../../src/runtime/udp-listener";
+import { readGT7TransportConfig } from "../../../src/runtime/gt7-transport";
+import { loadSettings, saveSettings } from "@raceiq/runtime-config/settings";
 import { NO_UDP_COUNTERS, type UdpSource, type UdpCounters } from "../../../src/runtime/udp-receiver";
+
+test("GT7 receive port defaults, persisted setting, and environment override", () => {
+  expect(readGT7TransportConfig({}).port).toBe(33740);
+  expect(readGT7TransportConfig({}, 33741).port).toBe(33741);
+  expect(readGT7TransportConfig({ GT7_UDP_PORT: "33800" }, 33741).port).toBe(33800);
+  expect(() => readGT7TransportConfig({}, 1023)).toThrow();
+  expect(() => readGT7TransportConfig({ GT7_UDP_PORT: "1.5" })).toThrow();
+});
 
 function bind(socket: Socket, port: number): Promise<number> {
   return new Promise((resolve, reject) => {
@@ -75,6 +85,7 @@ for (const mode of ["relay", "direct"] as const) {
     resetParserState("gt7");
     const flags = featureFlags();
     const saved = { ...process.env };
+    const previousSettings = loadSettings();
     const consoleSocket = createSocket("udp4");
     const sender = createSocket("udp4");
     const received = Promise.withResolvers<{ gameId: string; source: unknown }>();
@@ -87,7 +98,13 @@ for (const mode of ["relay", "direct"] as const) {
     try {
       await bind(consoleSocket, 33739);
       const gt7Port = await unusedPort();
-      process.env.GT7_UDP_PORT = String(gt7Port);
+      // Relay validates the saved setting; direct validates the environment override.
+      if (mode === "relay") {
+        delete process.env.GT7_UDP_PORT;
+        saveSettings({ ...previousSettings, gt7UdpPort: gt7Port });
+      } else {
+        process.env.GT7_UDP_PORT = String(gt7Port);
+      }
       process.env.GT7_TELEMETRY_MODE = mode;
       process.env.GT7_PS_IP = "127.0.0.1";
       delete process.env.GT7_PACKET_FORMAT;
@@ -108,6 +125,7 @@ for (const mode of ["relay", "direct"] as const) {
     } finally {
       await listener.stop();
       setFeatureFlags(flags);
+      saveSettings(previousSettings);
       sender.close();
       await close(consoleSocket);
       for (const key of ["GT7_UDP_PORT", "GT7_TELEMETRY_MODE", "GT7_PS_IP", "GT7_PACKET_FORMAT"]) {
