@@ -18,6 +18,8 @@ export interface GT7ExtendedData {
   provisionalDrivingSeat?: true;
   /** First driving frame after replay/menu/loading ended the prior driving seat. */
   sessionRestarted?: true;
+  /** A short loading interruption within the same continuing race lap; not a new seat. */
+  transientLoadingRecovered?: true;
   /** Single finish-line packet completing the last scheduled race lap. */
   raceCompleted?: true;
   /** GT7 suggested gear; undefined when the packet has no suggestion. */

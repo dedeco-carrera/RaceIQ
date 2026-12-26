@@ -361,6 +361,7 @@ export class OrdinalDetectorEngine {
       s.lapFrameCount = 0;
       this.lapStartOrdinal = this.processingSourceOrdinal ?? this.currentSourceOrdinal;
     }
+    if (packet.gameId === "gt7" && packet.gt7?.transientLoadingRecovered) this.invalidate("GT7 interrupted lap");
     s.lapBuffer.push(packet); this.lapFrameOffsets.push(this.processingSourceOffset ?? s.currentRawByteOffset);
     this.lapFrameOrdinals.push(this.processingSourceOrdinal ?? this.currentSourceOrdinal ?? 0);
     s.lapFrameCount = this.processingSourceOrdinal !== null && this.lapStartOrdinal !== null

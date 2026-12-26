@@ -75,6 +75,8 @@ export interface GT7ParserState {
   /** Preserve a pause, but mark absence from the driving seat as a session boundary. */
   pausedAtMs?: number;
   sessionEnded?: true;
+  /** First transient loading frame during a confirmed scheduled race. */
+  loadingSinceMs?: number;
   /** The first lap counter beyond the scheduled race distance; emit it once. */
   finishedRaceLap?: number;
   /** A short driving-seat lead-in may precede loading; require stable entry for recording. */
@@ -97,6 +99,7 @@ export interface GT7ParserState {
 const CHECKPOINT_MAGIC = 0x37544752;
 const MAX_LAP_POSITION_SAMPLES = 1100;
 const CONFIRMED_DRIVING_SEAT_FRAMES = 3;
+const TRANSIENT_RACE_LOADING_MS = 250;
 const LAP_POSITION_SAMPLE_METERS = 20;
 
 function captureParserCheckpoint(state: unknown): Uint8Array | null {
@@ -135,6 +138,7 @@ function validStateTiming(state: GT7ParserState): boolean {
     (state.lapTimerActive === undefined || typeof state.lapTimerActive === "boolean") &&
     (state.pausedAtMs === undefined || (typeof state.pausedAtMs === "number" && Number.isFinite(state.pausedAtMs))) &&
     (state.sessionEnded === undefined || state.sessionEnded === true) &&
+    (state.loadingSinceMs === undefined || Number.isFinite(state.loadingSinceMs)) &&
     (state.finishedRaceLap === undefined || (Number.isInteger(state.finishedRaceLap) && state.finishedRaceLap > 0)) &&
     (state.activeSeatFrames === undefined || (Number.isInteger(state.activeSeatFrames) && state.activeSeatFrames >= 0 && state.activeSeatFrames <= CONFIRMED_DRIVING_SEAT_FRAMES)) &&
     (state.motionSample === undefined || (Array.isArray(state.motionSample) && state.motionSample.length === 5 && state.motionSample.every(Number.isFinite)));
@@ -305,6 +309,7 @@ function endDrivingSeat(state: GT7ParserState): void {
   delete state.pausedAtMs;
   delete state.finishedRaceLap;
   delete state.motionSample;
+  delete state.loadingSinceMs;
   if (ended) state.sessionEnded = true;
   else delete state.sessionEnded;
 }
@@ -317,13 +322,35 @@ function parseGT7(buffer: Buffer, state: GT7ParserState, timestampMs = Date.now(
   const flags = raw.readUInt16LE(0x8e);
   // Bit 0 identifies the driving seat, not merely a moving car. GT7 sends
   // replay/menu frames even at live rate, with plausible timers and controls.
-  if ((flags & 1) === 0 || (flags & 4) !== 0) {
-    if (state.lapNumber !== null) endDrivingSeat(state);
-    return null;
-  }
   const rawLap = raw.readInt16LE(0x74);
   const totalLaps = raw.readInt16LE(0x76);
   const nativeTimerMs = raw.length >= 368 ? raw.readInt32LE(0x15c) : 0;
+  const sameRaceLap = state.sessionType === "race" && state.lapNumber === rawLap &&
+    totalLaps > 0 && rawLap > 0 && rawLap <= totalLaps &&
+    state.carId === String(raw.readUInt32LE(0x124)) &&
+    state.motionSample !== undefined && nativeTimerMs > state.motionSample[1] &&
+    (state.activeSeatFrames ?? 0) >= CONFIRMED_DRIVING_SEAT_FRAMES;
+  if ((flags & 1) === 0 || (flags & 4) !== 0) {
+    // During pit/reset transitions GT7 can assert loading for a single frame
+    // while the same scheduled race and native lap clock continue. Ignore
+    // those frames, but retain the existing seat until continuity is proven.
+    if ((flags & 1) !== 0 && sameRaceLap) {
+      state.loadingSinceMs ??= timestampMs;
+      if (timestampMs - state.loadingSinceMs <= TRANSIENT_RACE_LOADING_MS) return null;
+    }
+    if (state.lapNumber !== null) endDrivingSeat(state);
+    return null;
+  }
+  const loadingRecovered = state.loadingSinceMs !== undefined && sameRaceLap &&
+    timestampMs - state.loadingSinceMs <= TRANSIENT_RACE_LOADING_MS &&
+    nativeTimerMs - state.motionSample![1] <= TRANSIENT_RACE_LOADING_MS + 50;
+  if (state.loadingSinceMs !== undefined) {
+    if (!loadingRecovered) endDrivingSeat(state);
+    else {
+      delete state.loadingSinceMs;
+      state.previousTimestampMs = null;
+    }
+  }
   const finished = totalLaps > 0 && rawLap > totalLaps;
   if (state.finishedRaceLap !== undefined) {
     // Results screens can hold the final lap counter and even change the
@@ -400,6 +427,7 @@ function parseGT7(buffer: Buffer, state: GT7ParserState, timestampMs = Date.now(
       ...(sessionType === "race" && totalLaps > 0 ? { totalLaps } : {}),
       ...(sessionType === "race" && raw.readInt16LE(0x86) > 0 ? { fieldSize: raw.readInt16LE(0x86) } : {}),
       ...(paused ? { paused: true as const } : {}),
+      ...(loadingRecovered ? { transientLoadingRecovered: true as const } : {}),
       ...(provisionalDrivingSeat ? { provisionalDrivingSeat: true as const } : {}),
       ...(sessionRestarted ? { sessionRestarted: true as const } : {}),
       ...(nativeLapStarted ? { nativeLapStarted: true as const } : {}),

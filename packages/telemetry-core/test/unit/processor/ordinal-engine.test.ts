@@ -70,6 +70,20 @@ test("GT7 pause never advances or starts a lap and a driving-seat restart starts
 });
 
 
+test("GT7 transient loading recovery invalidates only the interrupted lap, not the race", async () => {
+  const { engine } = engineFixture();
+  const live = { gameId: "gt7" as const, IsRaceOn: 1, gt7: { sessionType: "race" as const, driverAids: 0 } };
+  await feed(engine, { ...live, LapNumber: 4 }, 100, 1);
+  const session = engine.state.session?.sessionKey;
+  await feed(engine, { ...live, LapNumber: 4, CurrentLap: 2, gt7: { ...live.gt7, transientLoadingRecovered: true } }, 110, 2);
+  expect(engine.state.session?.sessionKey).toBe(session);
+  expect(engine.state.lapIsValid).toBe(false);
+  expect(engine.state.invalidReason).toBe("GT7 interrupted lap");
+  await feed(engine, { ...live, LapNumber: 5, CurrentLap: 0, LastLap: 2 }, 120, 3);
+  expect(engine.state.session?.sessionKey).toBe(session);
+  expect(engine.state.lapIsValid).toBe(true);
+});
+
 test("GT7 chequered flag completes the final scheduled lap without opening another", async () => {
   const { engine, persisted } = engineFixture();
   const live = { gameId: "gt7" as const, IsRaceOn: 1, gt7: { sessionType: "race" as const, driverAids: 0 } };

@@ -181,6 +181,28 @@ describe("GT7 packet foundation", () => {
     expect(confirmed?.gt7?.sessionRestarted).toBeUndefined();
   });
 
+  it("keeps a confirmed scheduled race across transient loading with a continuous native lap clock", () => {
+    const state = gt7Parser.createParserState();
+    const frame = (flags: number, timer: number, x: number) => makePacket(raw => {
+      raw.writeUInt16LE(flags, 0x8e);
+      raw.writeInt16LE(4, 0x74);
+      raw.writeInt16LE(8, 0x76);
+      raw.writeInt32LE(timer, 0x15c);
+      raw.writeFloatLE(x, 0x04);
+    });
+    for (let i = 0; i < 3; i++) gt7Parser.tryParse(frame(9, 147_500 + i * 17, -250 + i), state, 1_000 + i * 17);
+    const distance = state.distanceM;
+    expect(gt7Parser.tryParse(frame(5, 147_551, -282), state, 1_051)).toBeNull();
+    const restored = gt7Parser.restoreParserCheckpoint(null, gt7Parser.captureParserCheckpoint(state)!)!;
+    const resumed = gt7Parser.tryParse(frame(9, 147_568, -282), restored, 1_068);
+    expect(resumed).toMatchObject({ LapNumber: 4, DistanceTraveled: distance, gt7: { transientLoadingRecovered: true } });
+    expect(resumed?.gt7?.sessionRestarted).toBeUndefined();
+    expect(gt7Parser.tryParse(frame(9, 147_585, -281), restored, 1_085)?.gt7?.transientLoadingRecovered).toBeUndefined();
+    expect(gt7Parser.tryParse(frame(9, 148_000, -280), state, 1_500)?.gt7?.provisionalDrivingSeat).toBe(true);
+    expect(gt7Parser.tryParse(frame(9, 148_017, -279), state, 1_517)?.gt7?.provisionalDrivingSeat).toBe(true);
+    expect(gt7Parser.tryParse(frame(9, 148_034, -278), state, 1_534)?.gt7?.sessionRestarted).toBe(true);
+  });
+
   it("never confirms the stationary pre-race grid before a loading interruption", () => {
     const state = gt7Parser.createParserState();
     const grid = makePacket(raw => { raw.writeUInt16LE(0, 0x74); raw.writeUInt16LE(5, 0x76); raw.writeUInt16LE(145, 0x8e); raw.writeInt32LE(0, 0x15c); raw.writeFloatLE(0, 0x4c); });
