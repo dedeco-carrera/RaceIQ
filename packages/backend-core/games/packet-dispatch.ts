@@ -177,6 +177,11 @@ export function liveNativeValuesFor(packet: TelemetryPacket): Readonly<Record<st
   return liveNativeValues.get(packet);
 }
 
+/** Every native channel of the newest frame parsed for `packet`'s game; falls back to the snapshot for games without a hook. */
+export function readNativeValuesFor(packet: TelemetryPacket): Readonly<Record<string, unknown>> | undefined {
+  return tryGetServerGame(packet.gameId)?.readNativeValues?.(parserStates.get(packet.gameId)) ?? liveNativeValuesFor(packet);
+}
+
 function parseRecognizedFrame(
   adapter: ServerGameAdapter,
   frame: Buffer,
