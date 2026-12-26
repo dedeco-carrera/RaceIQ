@@ -51,7 +51,8 @@ async function driveTo(lap: number, currentLapS: number, speed = FAST) {
   return frame;
 }
 
-test("S4 S11 questions without a session, without a speech model, with the radio off, without a provider and with a failing one say what is wrong", async () => {
+test("S4 S11 question availability, independent spoken answers and provider errors", async () => {
+  await app.saveSettings({ radioSpotterEnabled: false, radioRaceEngineerEnabled: false, radioQuestionAudioEnabled: false });
   await panel.open();
   await panel.type("How far ahead is the next car?");
   await expect(panel.alert).toHaveText("There is no live session. Start driving, then ask again.");
@@ -69,6 +70,14 @@ test("S4 S11 questions without a session, without a speech model, with the radio
   await expect(panel.answer).toHaveText("The radio is off.");
   await expect(panel.status).toHaveText("Answered");
   expect(heard(panel.audio, app.speechLog)).toEqual([]);
+
+  // Spoken answers can be enabled while automatic engineer and spotter callouts stay disabled.
+  await app.saveSettings({ radioQuestionAudioEnabled: true });
+  app.reply(() => ({ text: "Spoken answers are on." }));
+  await panel.type("Can you answer out loud?");
+  await expect(panel.answer).toHaveText("Spoken answers are on.");
+  await expect(panel.status).toHaveText("Answered", { timeout: 20_000 });
+  await expect.poll(() => heard(panel.audio, app.speechLog).map(({ text }) => text)).toContain("Spoken answers are on.");
 
   await app.saveSettings({ radioSpotterEnabled: true, radioRaceEngineerEnabled: true, chatProvider: "" });
   await panel.open();
